@@ -37,9 +37,21 @@ export async function deleteMaterial(material_id) {
   });
 }
 
-export async function seedDefaultCatalog() {
-  return apiRequest('/api/materials/seed-defaults', {
-    method: 'POST'
+export async function getMaterialInquiries(material_id) {
+  return apiRequest(`/api/materials/${material_id}/inquiries`);
+}
+
+export async function createMaterialInquiry(material_id, payload) {
+  return apiRequest(`/api/materials/${material_id}/inquiries`, {
+    method: 'POST',
+    body: payload
+  });
+}
+
+export async function replyMaterialInquiry(material_id, inquiry_id, respuesta_vendedor) {
+  return apiRequest(`/api/materials/${material_id}/inquiries/${inquiry_id}/reply`, {
+    method: 'PUT',
+    body: { respuesta_vendedor }
   });
 }
 

@@ -1,7 +1,26 @@
 import React, { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { FiArrowLeft, FiCheckCircle, FiClock, FiEdit2, FiPackage, FiShoppingBag, FiTrash2, FiUser } from 'react-icons/fi'
-import { deleteMaterial, getMaterialById, updateMaterial } from '../../services/materialService'
+import {
+  FiArrowLeft,
+  FiCheckCircle,
+  FiClock,
+  FiEdit2,
+  FiMail,
+  FiMessageSquare,
+  FiPackage,
+  FiSend,
+  FiShoppingBag,
+  FiTrash2,
+  FiUser
+} from 'react-icons/fi'
+import {
+  createMaterialInquiry,
+  deleteMaterial,
+  getMaterialById,
+  getMaterialInquiries,
+  replyMaterialInquiry,
+  updateMaterial
+} from '../../services/materialService'
 import {
   OPERATION_LABELS,
   STATUS_LABELS,
@@ -9,6 +28,7 @@ import {
   formatPrice,
   getStoredUser
 } from '../../utils/materialFormatters'
+import { validateTextFrontend } from '../../utils/moderation'
 import Alert from '../../Components/Alert/Alert'
 import './MaterialDetailScreen.css'
 
@@ -20,19 +40,36 @@ function MaterialDetailScreen() {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
-  const [offerSent, setOfferSent] = useState(false)
 
+  const [myInquiry, setMyInquiry] = useState(null)
+  const [inquiries, setInquiries] = useState([])
+  const [showContactForm, setShowContactForm] = useState(false)
+  const [contactMsg, setContactMsg] = useState('')
+  const [contactInfo, setContactInfo] = useState('')
+  const [sendingInquiry, setSendingInquiry] = useState(false)
+  const [replyDrafts, setReplyDrafts] = useState({})
+  const [replyingId, setReplyingId] = useState(null)
+
+  const isAuthenticated = Boolean(localStorage.getItem('auth_token'))
   const storedUser = getStoredUser()
   const currentUserId = storedUser?.id || null
 
   useEffect(() => {
     let active = true
-    getMaterialById(material_id)
-      .then((res) => {
-        if (active) {
-          setMaterial(res.data?.material || null)
-          setError(null)
+    const detailPromise = getMaterialById(material_id)
+    const inquiriesPromise = isAuthenticated
+      ? getMaterialInquiries(material_id).catch(() => null)
+      : Promise.resolve(null)
+
+    Promise.all([detailPromise, inquiriesPromise])
+      .then(([matRes, inqRes]) => {
+        if (!active) return
+        setMaterial(matRes.data?.material || null)
+        if (inqRes?.data) {
+          setMyInquiry(inqRes.data.myInquiry || null)
+          setInquiries(inqRes.data.inquiries || [])
         }
+        setError(null)
       })
       .catch((err) => {
         if (active) setError(err.message)
@@ -40,10 +77,11 @@ function MaterialDetailScreen() {
       .finally(() => {
         if (active) setLoading(false)
       })
+
     return () => {
       active = false
     }
-  }, [material_id])
+  }, [material_id, isAuthenticated])
 
   async function handleStatusChange(newStatus) {
     if (!material || material.estado === newStatus) return
@@ -71,6 +109,70 @@ function MaterialDetailScreen() {
     } catch (err) {
       setError(err.message)
       setBusy(false)
+    }
+  }
+
+  async function handleSendInquiry(event) {
+    event.preventDefault()
+    const cleanMsg = contactMsg.trim()
+    if (cleanMsg.length < 4) {
+      setError('Escribí un mensaje de al menos 4 caracteres para el vendedor.')
+      return
+    }
+    const msgErr = validateTextFrontend(cleanMsg, 'El mensaje')
+    if (msgErr) {
+      setError(msgErr)
+      return
+    }
+    const infoErr = validateTextFrontend(contactInfo, 'El dato de contacto')
+    if (infoErr) {
+      setError(infoErr)
+      return
+    }
+
+    try {
+      setSendingInquiry(true)
+      setError(null)
+      const res = await createMaterialInquiry(material._id, {
+        mensaje: cleanMsg,
+        contacto: contactInfo.trim() || storedUser?.email || ''
+      })
+      setMyInquiry(res.data?.inquiry || null)
+      setShowContactForm(false)
+      setContactMsg('')
+      setContactInfo('')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSendingInquiry(false)
+    }
+  }
+
+  async function handleReplySubmit(inquiryId) {
+    const replyText = (replyDrafts[inquiryId] || '').trim()
+    if (replyText.length < 2) {
+      setError('Escribí una respuesta de al menos 2 caracteres.')
+      return
+    }
+    const replyErr = validateTextFrontend(replyText, 'La respuesta')
+    if (replyErr) {
+      setError(replyErr)
+      return
+    }
+
+    try {
+      setReplyingId(inquiryId)
+      setError(null)
+      const res = await replyMaterialInquiry(material._id, inquiryId, replyText)
+      const updated = res.data?.inquiry
+      if (updated) {
+        setInquiries((prev) => prev.map((item) => (item._id === inquiryId ? updated : item)))
+        setReplyDrafts((prev) => ({ ...prev, [inquiryId]: '' }))
+      }
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setReplyingId(null)
     }
   }
 
@@ -110,23 +212,35 @@ function MaterialDetailScreen() {
         </Link>
 
         <div className='page-actions'>
-          {!isOwner && material.estado === 'disponible' && (
-            <button
-              type='button'
-              className='btn btn--primary'
-              onClick={() => setOfferSent(true)}
-              disabled={offerSent}
-            >
-              {offerSent ? <FiCheckCircle size={15} /> : <FiShoppingBag size={15} />}
-              <span>
-                {offerSent
-                  ? 'Interés enviado'
-                  : material.tipo_operacion === 'venta'
-                    ? 'Reservar / Consultar lote'
-                    : 'Ofrecer material'}
-              </span>
-            </button>
+          {!isAuthenticated && material.estado === 'disponible' && (
+            <Link to='/login' className='btn btn--primary'>
+              <FiShoppingBag size={15} />
+              <span>Iniciá sesión para ofertar / contactar</span>
+            </Link>
           )}
+
+          {isAuthenticated && !isOwner && material.estado === 'disponible' && (
+            myInquiry ? (
+              <span className='btn btn--primary' style={{ cursor: 'default', opacity: 0.9 }}>
+                <FiCheckCircle size={15} />
+                <span>Interés enviado</span>
+              </span>
+            ) : (
+              <button
+                type='button'
+                className='btn btn--primary'
+                onClick={() => setShowContactForm((prev) => !prev)}
+              >
+                <FiShoppingBag size={15} />
+                <span>
+                  {material.tipo_operacion === 'venta'
+                    ? 'Consultar / Reservar lote'
+                    : 'Ofrecer material'}
+                </span>
+              </button>
+            )
+          )}
+
           {isOwner && (
             <>
               <Link to={`/materials/${material._id}/edit`} className='btn btn--secondary'>
@@ -143,11 +257,6 @@ function MaterialDetailScreen() {
       </div>
 
       {error && <Alert type='error'>{error}</Alert>}
-      {offerSent && (
-        <Alert type='success'>
-          Registramos tu interés por <strong>{material.nombre}</strong> publicado por <strong>{ownerName}</strong> ({formatPrice(material.precio_por_kg, material.moneda)}/kg).
-        </Alert>
-      )}
 
       <article className='surface-card material-detail-card'>
         {material.imagen_url && (
@@ -187,7 +296,7 @@ function MaterialDetailScreen() {
             <div className='detail-meta-item'>
               <FiPackage size={18} />
               <div>
-                <span className='detail-meta-item__label'>Cotización por kg</span>
+                <span className='detail-meta-item__label'>Precio por kg</span>
                 <strong>{formatPrice(material.precio_por_kg, material.moneda)} / kg</strong>
               </div>
             </div>
@@ -234,9 +343,164 @@ function MaterialDetailScreen() {
           )}
         </div>
       </article>
+
+      {isAuthenticated && !isOwner && showContactForm && !myInquiry && (
+        <div className='surface-card'>
+          <h2 className='detail-card__label' style={{ marginBottom: '8px' }}>
+            Contactar a {ownerName}
+          </h2>
+          <p className='page-subtitle' style={{ marginBottom: '14px' }}>
+            Enviá tu consulta u oferta por este lote. Tu interés quedará guardado en tu perfil.
+          </p>
+          <form className='form-stack' onSubmit={handleSendInquiry}>
+            <div className='form-field'>
+              <label className='form-field__label' htmlFor='inquiry_msg'>
+                Mensaje para el vendedor *
+              </label>
+              <textarea
+                id='inquiry_msg'
+                className='form-field__textarea'
+                rows={3}
+                maxLength={500}
+                required
+                value={contactMsg}
+                onChange={(e) => setContactMsg(e.target.value)}
+                placeholder='Ej: Hola, me interesa comprar 100 kg del lote. ¿En qué zona se retira?'
+              />
+            </div>
+
+            <div className='form-field'>
+              <label className='form-field__label' htmlFor='inquiry_contact'>
+                Tu medio de contacto (opcional, por defecto tu email registrado)
+              </label>
+              <input
+                id='inquiry_contact'
+                type='text'
+                className='form-field__input'
+                maxLength={120}
+                value={contactInfo}
+                onChange={(e) => setContactInfo(e.target.value)}
+                placeholder={storedUser?.email || 'Ej: correo@ejemplo.com o teléfono'}
+              />
+            </div>
+
+            <div className='page-actions'>
+              <button type='submit' className='btn btn--primary' disabled={sendingInquiry}>
+                <FiSend size={14} />
+                <span>{sendingInquiry ? 'Enviando…' : 'Enviar consulta e interés'}</span>
+              </button>
+              <button
+                type='button'
+                className='btn btn--secondary'
+                onClick={() => setShowContactForm(false)}
+              >
+                Cancelar
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {isAuthenticated && !isOwner && myInquiry && (
+        <div className='surface-card'>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+            <FiCheckCircle size={18} color='var(--brand-primary)' />
+            <h2 className='detail-card__label' style={{ margin: 0 }}>
+              Ya demostraste interés en esta publicación ({formatDate(myInquiry.fecha_creacion)})
+            </h2>
+          </div>
+          <p style={{ marginBottom: '8px' }}>
+            <strong>Tu mensaje:</strong> {myInquiry.mensaje}
+          </p>
+          {myInquiry.contacto && (
+            <p style={{ marginBottom: '8px', color: 'var(--text-secondary)' }}>
+              <strong>Contacto compartido:</strong> {myInquiry.contacto}
+            </p>
+          )}
+          {myInquiry.respuesta_vendedor ? (
+            <Alert type='success'>
+              <strong>Respuesta de {ownerName}:</strong> {myInquiry.respuesta_vendedor}
+            </Alert>
+          ) : (
+            <Alert type='info'>
+              El vendedor recibió tu consulta. Cuando responda, vas a ver su mensaje acá mismo.
+            </Alert>
+          )}
+        </div>
+      )}
+
+      {isOwner && (
+        <div className='surface-card'>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+            <FiMessageSquare size={18} color='var(--brand-primary)' />
+            <h2 className='detail-card__label' style={{ margin: 0 }}>
+              Consultas de interesados ({inquiries.length})
+            </h2>
+          </div>
+
+          {inquiries.length === 0 ? (
+            <p style={{ color: 'var(--text-secondary)' }}>
+              Todavía ningún usuario envió consultas por esta publicación.
+            </p>
+          ) : (
+            <div className='form-stack'>
+              {inquiries.map((inq) => (
+                <div
+                  key={inq._id}
+                  style={{
+                    padding: '14px',
+                    borderRadius: '10px',
+                    border: '1px solid var(--border-color)',
+                    backgroundColor: 'var(--bg-subtle, #f8fafc)'
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '6px' }}>
+                    <strong>
+                      <FiUser size={13} style={{ marginRight: '5px' }} />
+                      {inq.fk_id_comprador?.nombre || 'Usuario'}
+                    </strong>
+                    <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                      <FiMail size={12} style={{ marginRight: '4px' }} />
+                      {inq.contacto || inq.fk_id_comprador?.email || 'Sin contacto'} · {formatDate(inq.fecha_creacion)}
+                    </span>
+                  </div>
+                  <p style={{ marginBottom: '10px' }}>{inq.mensaje}</p>
+
+                  {inq.respuesta_vendedor ? (
+                    <Alert type='success'>
+                      <strong>Tu respuesta:</strong> {inq.respuesta_vendedor}
+                    </Alert>
+                  ) : (
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                      <input
+                        type='text'
+                        className='form-field__input'
+                        style={{ flex: '1 1 240px' }}
+                        placeholder='Escribí una respuesta para el interesado…'
+                        value={replyDrafts[inq._id] || ''}
+                        onChange={(e) =>
+                          setReplyDrafts((prev) => ({ ...prev, [inq._id]: e.target.value }))
+                        }
+                      />
+                      <button
+                        type='button'
+                        className='btn btn--primary btn--sm'
+                        disabled={replyingId === inq._id}
+                        onClick={() => handleReplySubmit(inq._id)}
+                      >
+                        <FiSend size={13} />
+                        <span>{replyingId === inq._id ? 'Enviando…' : 'Responder'}</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </section>
   )
 }
 
 export default MaterialDetailScreen
-

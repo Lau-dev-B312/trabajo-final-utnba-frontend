@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { FiDatabase, FiFolder, FiPlus, FiRefreshCw, FiSearch } from 'react-icons/fi'
-import { deleteMaterial, getMaterials, seedDefaultCatalog } from '../../services/materialService'
+import { FiFolder, FiPlus, FiRefreshCw, FiSearch } from 'react-icons/fi'
+import { deleteMaterial, getMaterials } from '../../services/materialService'
 import { getCategories } from '../../services/categoryService'
 import { getStoredUser } from '../../utils/materialFormatters'
 import MaterialCard from '../../Components/MaterialCard/MaterialCard'
@@ -20,7 +20,6 @@ function MaterialsListScreen() {
     mine: false
   })
   const [loading, setLoading] = useState(true)
-  const [seeding, setSeeding] = useState(false)
   const [busyId, setBusyId] = useState(null)
   const [error, setError] = useState(null)
   const [feedback, setFeedback] = useState(null)
@@ -90,24 +89,6 @@ function MaterialsListScreen() {
     setFilters({ search: '', tipo_operacion: '', estado: '', categoria_id: '', mine: false })
   }
 
-  async function handleSeedCatalog() {
-    try {
-      setSeeding(true)
-      setError(null)
-      setFeedback(null)
-      const res = await seedDefaultCatalog()
-      setFeedback(res.message)
-      const [matsRes, catsRes] = await Promise.all([getMaterials(filters), getCategories()])
-      setMaterials(matsRes.data?.materials || [])
-      setStats(matsRes.data?.stats || { total: 0, compra: 0, venta: 0, disponibles: 0 })
-      setCategories(catsRes.data?.categories || [])
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setSeeding(false)
-    }
-  }
-
   async function handleDelete(material) {
     const confirmed = window.confirm(`¿Eliminar la publicacion "${material.nombre}"?`)
     if (!confirmed) return
@@ -145,22 +126,10 @@ function MaterialsListScreen() {
             <span>Categorías</span>
           </Link>
           {isAuthenticated && (
-            <>
-              <button
-                type='button'
-                className='btn btn--secondary'
-                disabled={seeding}
-                onClick={handleSeedCatalog}
-                title='Carga las 4 categorias y 12 metales base de Metales Reciclaje en tu cuenta'
-              >
-                <FiDatabase size={16} />
-                <span>{seeding ? 'Cargando…' : 'Cargar catálogo base'}</span>
-              </button>
-              <Link to='/materials/new' className='btn btn--primary'>
-                <FiPlus size={16} />
-                <span>Publicar metal</span>
-              </Link>
-            </>
+            <Link to='/materials/new' className='btn btn--primary'>
+              <FiPlus size={16} />
+              <span>Publicar metal</span>
+            </Link>
           )}
         </div>
       </div>
@@ -274,7 +243,7 @@ function MaterialsListScreen() {
             {hasActiveFilters
               ? 'Probá ajustando o limpiando los filtros.'
               : isAuthenticated
-                ? 'Podés publicar un metal manualmente o cargar los 12 metales base de Metales Reciclaje.'
+                ? 'Podés publicar tu primer lote de metal para que otros usuarios puedan verlo.'
                 : 'Iniciá sesión para publicar materiales y gestionar el catálogo.'}
           </p>
           <div className='empty-state__actions'>
@@ -283,16 +252,10 @@ function MaterialsListScreen() {
                 Limpiar filtros
               </button>
             ) : isAuthenticated ? (
-              <>
-                <button type='button' className='btn btn--secondary' onClick={handleSeedCatalog} disabled={seeding}>
-                  <FiDatabase size={16} />
-                  <span>Cargar catálogo base</span>
-                </button>
-                <Link to='/materials/new' className='btn btn--primary'>
-                  <FiPlus size={16} />
-                  <span>Publicar primer material</span>
-                </Link>
-              </>
+              <Link to='/materials/new' className='btn btn--primary'>
+                <FiPlus size={16} />
+                <span>Publicar primer material</span>
+              </Link>
             ) : (
               <Link to='/login' className='btn btn--primary'>
                 Iniciar sesión

@@ -464,7 +464,7 @@ function HomeLandingScreen() {
                 <strong>Operaciones:</strong> Compra y Venta de Lotes
               </p>
               <p style={{ marginTop: '6px' }}>
-                <strong>Soporte:</strong> soporte@metalesreciclaje.com
+                <strong>Soporte:</strong> lautaromaceiro@gmail.com
               </p>
             </div>
           </div>

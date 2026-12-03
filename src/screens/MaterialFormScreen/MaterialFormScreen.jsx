@@ -4,6 +4,11 @@ import { FiArrowLeft } from 'react-icons/fi'
 import { createMaterial, getMaterialById, updateMaterial } from '../../services/materialService'
 import { getCategories } from '../../services/categoryService'
 import { METAL_IMAGE_PRESETS, getStoredUser } from '../../utils/materialFormatters'
+import {
+  processAndModerateImageFile,
+  validateTextFrontend,
+  validateTitleFrontend
+} from '../../utils/moderation'
 import TextField from '../../Components/Form/TextField'
 import TextArea from '../../Components/Form/TextArea'
 import FormButton from '../../Components/Form/FormButton'
@@ -34,6 +39,8 @@ function MaterialFormScreen() {
   const [categories, setCategories] = useState([])
   const [loadingInitial, setLoadingInitial] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const [uploadingImage, setUploadingImage] = useState(false)
+  const [imageFeedback, setImageFeedback] = useState(null)
   const [error, setError] = useState(null)
 
   useEffect(() => {
@@ -83,11 +90,37 @@ function MaterialFormScreen() {
     setFormState((prev) => ({ ...prev, [name]: value }))
   }
 
+  async function handleImageUpload(event) {
+    const file = event.target.files?.[0]
+    if (!file) return
+
+    try {
+      setUploadingImage(true)
+      setError(null)
+      setImageFeedback(null)
+      const dataUrl = await processAndModerateImageFile(file)
+      setFormState((prev) => ({ ...prev, imagen_url: dataUrl }))
+      setImageFeedback('Imagen validada y optimizada correctamente.')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setUploadingImage(false)
+      event.target.value = ''
+    }
+  }
+
   async function handleSubmit(event) {
     event.preventDefault()
 
-    if (formState.nombre.trim().length < 2) {
-      setError('El nombre del material debe tener al menos 2 caracteres')
+    const titleErr = validateTitleFrontend(formState.nombre)
+    if (titleErr) {
+      setError(titleErr)
+      return
+    }
+
+    const descErr = validateTextFrontend(formState.descripcion, 'La descripción')
+    if (descErr) {
+      setError(descErr)
       return
     }
 
@@ -263,10 +296,49 @@ function MaterialFormScreen() {
             </div>
           </div>
 
+          <div className='form-field'>
+            <label className='form-field__label' htmlFor='device_image_upload'>
+              Subir foto desde tu dispositivo (JPG, PNG o WebP con moderación automática)
+            </label>
+            <input
+              id='device_image_upload'
+              type='file'
+              accept='image/jpeg,image/png,image/webp'
+              className='form-field__input'
+              disabled={uploadingImage}
+              onChange={handleImageUpload}
+            />
+            {uploadingImage && (
+              <span className='page-subtitle' style={{ fontSize: '0.85rem' }}>
+                Validando y optimizando imagen…
+              </span>
+            )}
+            {imageFeedback && (
+              <span style={{ fontSize: '0.85rem', color: 'var(--brand-primary)', fontWeight: 600 }}>
+                {imageFeedback}
+              </span>
+            )}
+            {formState.imagen_url && (
+              <div style={{ marginTop: '8px' }}>
+                <img
+                  src={formState.imagen_url}
+                  alt='Vista previa del material'
+                  style={{
+                    width: '140px',
+                    height: '95px',
+                    objectFit: 'cover',
+                    borderRadius: '8px',
+                    border: '1px solid var(--border-color)'
+                  }}
+                />
+              </div>
+            )}
+          </div>
+
           <div className='form-row'>
             <div className='form-field'>
               <label className='form-field__label' htmlFor='preset_image'>
-                Imagen predefinida del catálogo
+                O elegir imagen predefinida del catálogo
               </label>
               <select
                 id='preset_image'
@@ -274,6 +346,7 @@ function MaterialFormScreen() {
                 value={METAL_IMAGE_PRESETS.some((p) => p.url === formState.imagen_url) ? formState.imagen_url : ''}
                 onChange={(e) => {
                   if (e.target.value) {
+                    setImageFeedback(null)
                     setFormState((prev) => ({ ...prev, imagen_url: e.target.value }))
                   }
                 }}
@@ -289,8 +362,8 @@ function MaterialFormScreen() {
 
             <TextField
               name='imagen_url'
-              label='URL de imagen (opcional)'
-              value={formState.imagen_url}
+              label='O pegar URL de imagen (opcional)'
+              value={formState.imagen_url.startsWith('data:image/') ? '' : formState.imagen_url}
               onChange={handleChange}
               placeholder='/images/Cobre.jpeg o https://...'
             />
