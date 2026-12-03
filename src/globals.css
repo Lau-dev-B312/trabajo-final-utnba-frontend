@@ -1,0 +1,208 @@
+/*
+  Variables y estilos globales de Metales Reciclaje.
+  Paleta basada en CobreMetalPagina (#25272a acero oscuro + #24A148 verde reciclaje).
+  Responsivo desde 320px hasta 2000px.
+*/
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800;900&display=swap');
+
+:root {
+  /* Marca */
+  --brand: #24A148;
+  --brand-dark: #1F8B3D;
+  --brand-light: #ECFDF3;
+  --brand-soft: rgba(36, 161, 72, 0.2);
+
+  /* Acento metalico oscuro */
+  --steel-900: #17191D;
+  --steel-800: #25272A;
+  --steel-700: #383C42;
+  --steel-500: #5C6776;
+  --steel-300: #CAD4DF;
+
+  /* Texto */
+  --ink: #111418;
+  --text-primary: #111418;
+  --text-secondary: #3B4047;
+  --text-muted: #5C6776;
+
+  /* Superficies y bordes */
+  --surface: #FFFFFF;
+  --surface-muted: #F5F7FA;
+  --surface-subtle: #EDF0F4;
+  --border: #E2E6EC;
+  --border-strong: #C6CDD7;
+
+  /* Semanticos */
+  --error-color: #E11D48;
+  --error-bg: #FFF1F2;
+  --error-ink: #9F1239;
+  --success-color: #24A148;
+  --success-bg: #ECFDF3;
+  --success-ink: #166534;
+  --warning-color: #D97706;
+  --warning-bg: #FFFBEB;
+  --warning-ink: #92400E;
+  --info-color: #0284C7;
+  --info-bg: #F0F9FF;
+  --info-ink: #075985;
+
+  /* Sombras y radios */
+  --shadow-sm: 0 2px 6px rgba(17, 20, 24, 0.05);
+  --shadow-md: 0 8px 24px rgba(17, 20, 24, 0.09);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+
+  /* Tipografia */
+  --font-stack: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, sans-serif;
+  --font-display: "Outfit", "Inter", sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-stack);
+  color: var(--ink);
+  background-color: var(--surface-muted);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+a {
+  color: inherit;
+}
+
+/* ---------- Botones utilitarios ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.05s ease;
+  white-space: nowrap;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.btn--primary {
+  background-color: var(--brand);
+  color: #FFFFFF;
+}
+
+.btn--primary:hover:not(:disabled) {
+  background-color: var(--brand-dark);
+}
+
+.btn--secondary {
+  background-color: var(--surface);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.btn--secondary:hover:not(:disabled) {
+  background-color: var(--surface-subtle);
+}
+
+.btn--danger {
+  background-color: var(--error-bg);
+  color: var(--error-ink);
+  border-color: #FECDD3;
+}
+
+.btn--danger:hover:not(:disabled) {
+  background-color: #FFE4E6;
+}
+
+.btn--sm {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 0.84rem;
+}
+
+/* ---------- Badges ---------- */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.badge--op-compra {
+  background-color: var(--success-bg);
+  color: var(--success-ink);
+}
+
+.badge--op-venta {
+  background-color: var(--info-bg);
+  color: var(--info-ink);
+}
+
+.badge--status-disponible {
+  background-color: var(--success-bg);
+  color: var(--success-ink);
+}
+
+.badge--status-pausado {
+  background-color: var(--warning-bg);
+  color: var(--warning-ink);
+}
+
+.badge--status-agotado {
+  background-color: var(--error-bg);
+  color: var(--error-ink);
+}
+
+.category-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background-color: var(--surface-subtle);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  text-decoration: none;
+}
+
+.category-pill__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}

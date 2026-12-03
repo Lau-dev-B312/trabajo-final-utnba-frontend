@@ -1,0 +1,121 @@
+.categories-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.categories-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.category-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: var(--shadow-sm);
+}
+
+.category-card__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.category-card__swatch {
+  width: 18px;
+  height: 40px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.category-card__title-wrap {
+  min-width: 0;
+}
+
+.category-card__title {
+  font-size: 1.08rem;
+  font-weight: 700;
+  word-break: break-word;
+}
+
+.category-card__title a {
+  text-decoration: none;
+  color: var(--ink);
+}
+
+.category-card__title a:hover {
+  color: var(--brand);
+}
+
+.category-card__count {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.category-card__desc {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  flex: 1;
+  word-break: break-word;
+}
+
+.category-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.color-picker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.color-swatch-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.color-swatch-btn:hover {
+  transform: scale(1.08);
+}
+
+.color-swatch-btn--active {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 2px #FFFFFF inset;
+}
+
+.color-input-native {
+  width: 44px;
+  height: 36px;
+  padding: 2px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+@media (max-width: 400px) {
+  .categories-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .category-card__actions .btn {
+    flex: 1;
+  }
+}
+
